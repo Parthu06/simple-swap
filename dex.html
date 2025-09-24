@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Basemini Swap</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap');
+body{margin:0;font-family:"Orbitron",sans-serif;height:100vh;display:flex;justify-content:center;align-items:center;background:radial-gradient(circle at top left,#1e0028,#000000);color:#fff;overflow:hidden;}
+body::before,body::after{content:"";position:absolute;width:400px;height:400px;border-radius:50%;filter:blur(200px);}
+body::before{top:10%;left:10%;background:radial-gradient(circle,rgba(255,0,128,0.6),transparent 70%);animation:float 12s infinite alternate;}
+body::after{bottom:10%;right:10%;background:radial-gradient(circle,rgba(0,128,255,0.6),transparent 70%);animation:float 15s infinite alternate-reverse;}
+@keyframes float{from{transform:translate(0,0);}to{transform:translate(50px,-50px);}}
+.header{position:absolute;top:20px;left:30px;right:30px;display:flex;justify-content:space-between;align-items:center;z-index:20;}
+.logo{font-size:22px;font-weight:700;background:linear-gradient(90deg,#00ffe7,#ff00f7,#00ffe7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:glowText 4s linear infinite;}
+@keyframes glowText{0%{filter:drop-shadow(0 0 5px #00ffe7);}50%{filter:drop-shadow(0 0 15px #ff00f7);}100%{filter:drop-shadow(0 0 5px #00ffe7);}}
+.wallet-buttons{display:flex;gap:10px;position:relative;}
+.wallet-btn{background: rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:10px 20px;color:#fff;font-weight:bold;cursor:pointer;transition:0.3s;}
+.wallet-btn:hover{border-color:#00ffe7;background:rgba(0,255,231,0.1);}
+.wallet-options{display:none;position:absolute;top:50px;right:0;background:rgba(20,20,30,0.95);border-radius:12px;width:200px;padding:10px;z-index:30;flex-direction:column;}
+.wallet-option{display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer;border-radius:8px;transition:0.3s;}
+.wallet-option:hover{background:rgba(0,255,231,0.1);}
+.swap-container{width:440px;background:rgba(20,20,30,0.9);border-radius:20px;padding:30px;text-align:center;border:2px solid rgba(255,255,255,0.1);box-shadow:0 0 25px rgba(0,255,200,0.2), inset 0 0 15px rgba(255,255,255,0.05);z-index:10;position:relative;}
+.swap-header{display:flex;justify-content:space-between;margin-bottom:20px;font-weight:700;}
+.swap-box{background:rgba(255,255,255,0.05);border-radius:15px;padding:15px;margin-bottom:15px;display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(255,255,255,0.2);box-shadow:inset 0 0 10px rgba(255,255,255,0.05);}
+.swap-box input{background:transparent;border:none;outline:none;font-size:18px;color:#fff;width:60%;font-weight:bold;}
+.custom-select{position:relative;width:120px;cursor:pointer;}
+.custom-select .selected{background:#111;color:#00ffe7;padding:8px 12px;border-radius:8px;display:flex;align-items:center;gap:6px;font-weight:bold;}
+.custom-select .options{display:none;position:absolute;top:40px;left:0;background:rgba(20,20,30,0.95);border-radius:8px;overflow:hidden;z-index:10;}
+.custom-select .option{padding:8px 12px;display:flex;align-items:center;gap:6px;color:#fff;transition:0.2s;}
+.custom-select .option:hover{background:rgba(0,255,231,0.1);color:#00ffe7;}
+.swap-arrow button,.swap-btn{cursor:pointer;border:none;border-radius:50%;padding:12px;background:linear-gradient(90deg,#00ffe7,#ff00f7);color:#fff;}
+.swap-btn{border-radius:14px;width:100%;margin-top:15px;font-weight:700;font-size:20px;}
+#rateInfo{margin-top:8px;background:rgba(0,0,0,0.3);border-radius:8px;padding:6px 0px;font-size:14px;color:#00ffe7;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">🌐 Basemini Swap</div>
+  <div class="wallet-buttons">
+    <button class="wallet-btn" id="connectBtn" onclick="toggleWalletOptions()">Connect Wallet</button>
+    <button class="wallet-btn" style="display:none" id="disconnectBtn">Disconnect</button>
+    <div class="wallet-options" id="walletOptions">
+      <div class="wallet-option" id="metamaskOption">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/3/36/MetaMask_Fox.svg" width="24"> MetaMask
+      </div>
+      <div class="wallet-option" id="okxOption">
+        <img src="https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/okex/info/logo.png" width="24"> OKX
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="swap-container">
+  <div class="swap-header"><span>Swap Tokens</span><span>⚙️</span></div>
+  <div class="swap-box">
+    <div class="custom-select" id="chainSelectCustom"></div>
+  </div>
+  <div class="swap-box">
+    <input type="number" placeholder="0.0" id="sellInput" min="0" step="any">
+    <div class="custom-select" id="sellTokenCustom"></div>
+  </div>
+  <div class="swap-arrow"><button type="button" id="directionBtn">⇅</button></div>
+  <div class="swap-box">
+    <input type="number" placeholder="0.0" id="buyInput" disabled>
+    <div class="custom-select" id="buyTokenCustom"></div>
+  </div>
+  <div id="rateInfo"></div>
+  <button class="swap-btn" id="swapBtn">Swap Now</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers/dist/ethers.min.js"></script>
+<script>
+const walletOptions = document.getElementById("walletOptions");
+const connectBtn = document.getElementById("connectBtn");
+const disconnectBtn = document.getElementById("disconnectBtn");
+const swapBtn = document.getElementById("swapBtn");
+const sellInput = document.getElementById('sellInput');
+const buyInput = document.getElementById('buyInput');
+const directionBtn = document.getElementById('directionBtn');
+const rateInfo = document.getElementById('rateInfo');
+
+let provider = null;
+let signer = null;
+let currentAccount = null;
+let currentChain = 'ethereum';
+
+// ----------- Network & Token config ------------
+const tokens = {
+  ethereum: [
+    {symbol:'ETH',address:'0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',logo:'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png',decimals:18,isNative:true},
+    {symbol:'USDC',address:'0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',logo:'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48/logo.png',decimals:6,isNative:false}
+  ],
+  bsc: [
+    {symbol:'BNB',address:'0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',logo:'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/binance/info/logo.png',decimals:18,isNative:true},
+    {symbol:'USDC',address:'0x8AC76a51CC950d9822D68b83fe1Ad97B32CD580d',logo:'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/binance/assets/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d/logo.png',decimals:18,isNative:false}
+  ]
+};
+const routers = {
+  ethereum: {
+    address: '0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D', // Uniswap V2
+    nativeWrapped: '0xC02aaa39b223FE8D0A0e5C4F27eAD9083C756Cc2' // WETH
+  }, 
+  bsc: {
+    address: '0x10ED43C718714eb63d5aA57B78B54704E256024E', // PancakeSwap V2
+    nativeWrapped: '0xBB4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c' // WBNB
+  }
+};
+
+const chainSelectCustom = document.getElementById('chainSelectCustom');
+const sellTokenCustom = document.getElementById('sellTokenCustom');
+const buyTokenCustom = document.getElementById('buyTokenCustom');
+
+// ------------ Dropdown helpers --------------
+function createCustomDropdown(container, items, onChange, initialIdx=0) {
+  container.innerHTML = '';
+  const selected = document.createElement('div');
+  selected.className = 'selected';
+  selected.innerHTML = `<img src="${items[initialIdx].logo}" width="20"> ${items[initialIdx].symbol}`;
+  container.setAttribute('data-value', items[initialIdx].symbol);
+  container.appendChild(selected);
+
+  const options = document.createElement('div');
+  options.className = 'options';
+  items.forEach((item, idx) => {
+    const opt = document.createElement('div');
+    opt.className='option';
+    opt.setAttribute('data-value', item.symbol);
+    opt.innerHTML = `<img src="${item.logo}" width="20"> ${item.symbol}`;
+    opt.onclick = () => {
+      selected.innerHTML = opt.innerHTML;
+      container.setAttribute('data-value', item.symbol);
+      options.style.display = 'none';
+      if(onChange) onChange(idx, item);
+    };
+    options.appendChild(opt);
+  });
+  container.appendChild(options);
+  selected.onclick = () => {
+    options.style.display = (options.style.display==='block') ? 'none' : 'block';
+  }
+  document.body.addEventListener('click',function hideDD(e){
+    if (!container.contains(e.target)) options.style.display='none';
+  },true);
+}
+
+// ------------ Wallet --------------
+function toggleWalletOptions(){
+  walletOptions.style.display = walletOptions.style.display==='flex'?'none':'flex';
+}
+document.getElementById("metamaskOption").onclick = () => connectWallet('metamask');
+document.getElementById("okxOption").onclick = () => connectWallet('okx');
+disconnectBtn.onclick = () => disconnectWallet();
+
+async function connectWallet(type){
+  let injected = window.ethereum;
+  // Try okx extension detection
+  if(type==='okx'){
+    if(window.okxwallet && window.okxwallet.isOKExWallet){
+      injected = window.okxwallet || window.okxwallet.ethereum;
+    } else { alert("OKX Wallet not installed"); return; }
+  }
+  if (!injected) { alert("Wallet not installed"); return; }
+  provider = new ethers.providers.Web3Provider(injected, "any");
+  try {
+    await provider.send("eth_requestAccounts",[]);
+    signer = provider.getSigner();
+    currentAccount = await signer.getAddress();
+    connectBtn.innerText = currentAccount.slice(0,6) + '...' + currentAccount.slice(-4);
+    connectBtn.style.display = 'none';
+    disconnectBtn.style.display = '';
+    walletOptions.style.display='none';
+    updateTokens(currentChain);
+  } catch(err){ alert("Connection failed: "+(err.message || err)); }
+}
+
+function disconnectWallet(){
+  provider = null; signer = null; 
+  currentAccount = null;
+  connectBtn.innerText = 'Connect Wallet';
+  connectBtn.style.display = '';
+  disconnectBtn.style.display = 'none';
+  sellInput.value = '';
+  buyInput.value = '';
+}
+
+// --------- Chain & swap panels setup ----------
+const chains = [
+  {value:'ethereum',symbol:'ETH',logo:'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'},
+  {value:'bsc',symbol:'BNB',logo:'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/binance/info/logo.png'}
+];
+createCustomDropdown(chainSelectCustom, chains, (idx, item)=>{
+  currentChain = item.value;
+  switchNetwork(item.value);
+  updateTokens(item.value);
+});
+
+let sellIdx=0, buyIdx=1;
+function updateTokens(chain){
+  // Reset and sync both dropdowns
+  sellIdx = 0; buyIdx = 1;
+  createCustomDropdown(sellTokenCustom, tokens[chain], (idx)=>{sellIdx=idx; quote();});
+  createCustomDropdown(buyTokenCustom, tokens[chain], (idx)=>{buyIdx=idx; quote();}, 1);
+  quote();
+}
+updateTokens('ethereum');
+
+// Flip sell/buy token order
+directionBtn.onclick = () => {
+  const tmp = sellIdx;
+  sellIdx = buyIdx;
+  buyIdx = tmp;
+  // Rebuild with swapped order
+  createCustomDropdown(sellTokenCustom, tokens[currentChain], (idx)=>{sellIdx=idx; quote();}, sellIdx);
+  createCustomDropdown(buyTokenCustom, tokens[currentChain], (idx)=>{buyIdx=idx; quote();}, buyIdx);
+  quote();
+};
+
+// Input quote/estimates
+sellInput.oninput = () => quote();
+
+async function switchNetwork(chain){
+  if(!provider || !window.ethereum) return;
+  let params = {};
+  if(chain==='bsc') params={chainId:'0x38'};
+  else if(chain==='ethereum') params={chainId:'0x1'};
+  try{
+    await window.ethereum.request({method:"wallet_switchEthereumChain",params:[params]});
+  }catch(e){ console.error(e); }
+}
+
+// --------- Swap + Quote logic -------------
+const erc20Abi=[
+  "function approve(address guy,uint256 wad) public returns (bool)",
+  "function allowance(address owner,address spender) public view returns (uint256)"
+];
+const routerAbi=[
+  "function getAmountsOut(uint amountIn, address[] memory path) public view returns (uint[] memory amounts)",
+  "function swapExactETHForTokens(uint amountOutMin,address[] calldata path,address to,uint deadline) payable returns (uint[] memory amounts)",
+  "function swapExactTokensForETH(uint amountIn,uint amountOutMin,address[] calldata path,address to,uint deadline) returns (uint[] memory amounts)",
+  "function swapExactTokensForTokens(uint amountIn,uint amountOutMin,address[] calldata path,address to,uint deadline) returns (uint[] memory amounts)"
+];
+
+function getPath(){
+  // If sell token is native, wrap to USDC, if buy token is native, route appropriately
+  let tokensArr = tokens[currentChain];
+  let sellToken = tokensArr[sellIdx], buyToken = tokensArr[buyIdx];
+  let path=[];
+  // For ETH/BNB <-> USDC, always go through WETH/WBNB
+  if(sellToken.isNative){
+    path = [routers[currentChain].nativeWrapped, buyToken.address];
+  }else if(buyToken.isNative){
+    path = [sellToken.address, routers[currentChain].nativeWrapped];
+  }else{
+    path = [sellToken.address, buyToken.address];
+  }
+  return path;
+}
+
+async function quote(){
+  buyInput.value = '';
+  rateInfo.innerText = '';
+  let amount = parseFloat(sellInput.value);
+  if (!amount || amount <= 0) return;
+  try {
+    if (!provider) return;
+    let tokensArr = tokens[currentChain];
+    let sellToken = tokensArr[sellIdx];
+    let decimals = sellToken.decimals;
+    let path = getPath();
+    let router = new ethers.Contract(routers[currentChain].address, routerAbi, provider);
+    let amountIn = ethers.utils.parseUnits(amount.toString(), decimals);
+    let out = await router.getAmountsOut(amountIn, path);
+    let outDecimals = tokensArr[buyIdx].decimals;
+    let buyAmount = ethers.utils.formatUnits(out[out.length-1], outDecimals);
+    buyInput.value = buyAmount;
+    rateInfo.innerText = `1 ${sellToken.symbol} ≈ ${(parseFloat(buyAmount)/amount).toPrecision(6)} ${tokensArr[buyIdx].symbol}`;
+  } catch(e){
+    rateInfo.innerText = "Cannot fetch rate ("+(e.message||e)+")";
+  }
+}
+
+// Main swap logic
+swapBtn.onclick = async () => {
+  if (!provider || !signer || !currentAccount) { alert("Connect Wallet"); return; }
+  let amount = parseFloat(sellInput.value);
+  if (!amount || amount<=0) { alert("Enter amount"); return; }
+  swapBtn.disabled = true;
+  try {
+    let tokensArr = tokens[currentChain];
+    let sellToken = tokensArr[sellIdx], buyToken = tokensArr[buyIdx];
+    let router = new ethers.Contract(routers[currentChain].address, routerAbi, signer);
+    let path = getPath();
+    let amountIn = ethers.utils.parseUnits(amount.toString(), sellToken.decimals);
+    let deadline = Math.floor(Date.now()/1000) + 60*10;
+    let minOut = 0; // add slippage UI and check for real tx
+    let tx;
+    // Native sell
+    if(sellToken.isNative){
+      tx = await router.swapExactETHForTokens(
+        minOut, path, currentAccount, deadline, { value: amountIn }
+      );
+    } else if (buyToken.isNative) { // Native buy
+      // MUST approve spend first
+      const sellTokenContract = new ethers.Contract(sellToken.address, erc20Abi, signer);
+      let allowed = await sellTokenContract.allowance(currentAccount, routers[currentChain].address);
+      if(allowed.lt(amountIn)){
+        let approveTx = await sellTokenContract.approve(routers[currentChain].address, amountIn);
+        await approveTx.wait();
+      }
+      tx = await router.swapExactTokensForETH(
+        amountIn, minOut, path, currentAccount, deadline
+      );
+    } else { // Token->Token
+      const sellTokenContract = new ethers.Contract(sellToken.address, erc20Abi, signer);
+      let allowed = await sellTokenContract.allowance(currentAccount, routers[currentChain].address);
+      if(allowed.lt(amountIn)){
+        let approveTx = await sellTokenContract.approve(routers[currentChain].address, amountIn);
+        await approveTx.wait();
+      }
+      tx = await router.swapExactTokensForTokens(
+        amountIn, minOut, path, currentAccount, deadline
+      );
+    }
+    alert("Transaction submitted: " + tx.hash);
+    await tx.wait();
+    alert("Swap completed!");
+    sellInput.value = '';
+    buyInput.value = '';
+    rateInfo.innerText = '';
+  } catch(e){
+    console.error(e);
+    alert("Swap failed: " + (e.message || e));
+  }
+  swapBtn.disabled = false;
+};
+</script>
+</body>
+</html>
